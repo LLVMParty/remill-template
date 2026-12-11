@@ -97,13 +97,16 @@ jobs:
   windows:
     # Skip building pull requests from the same repository
     if: ${{ github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) }}
-    runs-on: windows-latest
+    # windows-latest has MSVC 14.52, whose STL requires Clang 22.
+    # Keep using the VS 2022 image until the dependency toolchain is upgraded.
+    runs-on: windows-2022
     steps:
         - name: Setup MSVC
           if: runner.os == 'Windows'
           uses: TheMrMilchmann/setup-msvc-dev@79dac248aac9d0059f86eae9d8b5bfab4e95e97c # v4.0.0
           with:
             arch: x64
+            toolset: 14.44
 
         - name: Checkout
           uses: actions/checkout@v6
@@ -120,9 +123,10 @@ jobs:
           uses: actions/cache@v5
           with:
             path: dependencies/install
-            key: dependencies-${{ runner.os }}-${{ runner.arch }}-${{ steps.hash-dependencies.outputs.file_hash }}
+            # These libraries have an ABI dependency on the MSVC STL toolset.
+            key: dependencies-${{ runner.os }}-${{ runner.arch }}-msvc-14.44-${{ steps.hash-dependencies.outputs.file_hash }}
             restore-keys: |
-              dependencies-${{ runner.os }}-${{ runner.arch }}-${{ steps.hash-dependencies.outputs.restore_hash }}
+              dependencies-${{ runner.os }}-${{ runner.arch }}-msvc-14.44-${{ steps.hash-dependencies.outputs.restore_hash }}
 
         - name: Build dependencies
           if: steps.cache-dependencies.outputs.cache-hit != 'true'
